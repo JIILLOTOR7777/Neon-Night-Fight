@@ -1,13 +1,74 @@
-// NEON NIGHT FIGHT - realtime 1v1 matchmaking server
-const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
-const PORT=Number(process.env.PORT)||3000;
-const server=http.createServer((req,res)=>{if(req.url==='/health'){res.end('ok');return;}let file=path.join(__dirname,'index.html');fs.readFile(file,(e,b)=>{if(e){res.writeHead(500);res.end('Game file missing');return;}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(b);});});
-const clients=new Set();let waiting=null,roomNo=0;
-function frame(sock,obj){const b=Buffer.from(JSON.stringify(obj));let h;if(b.length<126)h=Buffer.from([0x81,b.length]);else{h=Buffer.alloc(4);h[0]=0x81;h[1]=126;h.writeUInt16BE(b.length,2);}try{sock.write(Buffer.concat([h,b]));}catch{}}
-function send(c,o){frame(c.sock,o)}
-function pair(a,b){const room='arena-'+(++roomNo);a.room=b.room=room;a.side=0;b.side=1;a.peer=b;b.peer=a;send(a,{t:'matched',room,side:0,peer:b.id});send(b,{t:'matched',room,side:1,peer:a.id});}
-function remove(c){if(!clients.has(c))return;clients.delete(c);if(waiting===c)waiting=null;if(c.peer){send(c.peer,{t:'peer-left'});c.peer.peer=null;c.peer.room=null;} }
-server.on('upgrade',(req,sock)=>{const key=req.headers['sec-websocket-key'];if(!key){sock.destroy();return;}const accept=crypto.createHash('sha1').update(key+'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: '+accept+'\r\n\r\n');const c={sock,id:crypto.randomBytes(5).toString('hex'),buf:Buffer.alloc(0),peer:null,room:null};clients.add(c);
-sock.on('data',chunk=>{c.buf=Buffer.concat([c.buf,chunk]);while(c.buf.length>=2){let len=c.buf[1]&127,off=2;if(len===126){if(c.buf.length<4)break;len=c.buf.readUInt16BE(2);off=4;}if(len>8192){sock.destroy();return;}const mask=c.buf[1]&128;const opcode=c.buf[0]&15;if(c.buf.length<off+(mask?4:0)+len)break;let p=Buffer.from(c.buf.subarray(off+(mask?4:0),off+(mask?4:0)+len));if(mask){const m=c.buf.subarray(off,off+4);for(let i=0;i<p.length;i++)p[i]^=m[i&3];}c.buf=c.buf.subarray(off+(mask?4:0)+len);if(opcode===8){sock.end();return;}if(opcode!==1)continue;let msg;try{msg=JSON.parse(p.toString())}catch{continue;}if(msg.t==='queue'){if(c.peer)continue;if(waiting&&waiting!==c){const other=waiting;waiting=null;pair(other,c);}else{waiting=c;send(c,{t:'waiting'});}}else if(msg.t==='cancel'){if(waiting===c)waiting=null;}else if(c.peer&&msg.room===c.room&&['state','shot'].includes(msg.t)){send(c.peer,{...msg,side:c.side});}}});
-sock.on('close',()=>remove(c));sock.on('error',()=>remove(c));});
-server.listen(PORT,'0.0.0.0',()=>console.log('NEON NIGHT FIGHT listening on '+PORT));
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: { origin: true, methods: ['GET', 'POST'] },
+  transports: ['websocket', 'polling'],
+  pingInterval: 10000,
+  pingTimeout: 20000
+});
+
+app.use(express.static('public', { extensions: ['html'] }));
+app.get('/health', (_req, res) => res.json({ ok: true, service: 'NEON NIGHT FIGHT' }));
+
+const presence = new Map();
+function roomState(room) {
+  const ids = [...(io.sockets.adapter.rooms.get(room) || [])];
+  return ids.map(id => ({
+    peer: id, kind: 'viewer', sameTab: false,
+    presence: presence.get(id + ':' + room) || {}
+  }));
+}
+function publishState(room) {
+  io.to(room).emit('room:state', { room, peers: roomState(room) });
+}
+
+io.on('connection', socket => {
+  socket.on('room:join', async ({ room }, ack = () => {}) => {
+    if (typeof room !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(room)) return ack({ ok: false });
+    await socket.join(room);
+    presence.set(socket.id + ':' + room, {});
+    ack({ ok: true, peer: socket.id, peers: roomState(room) });
+    publishState(room);
+  });
+
+  socket.on('room:presence', ({ room, data } = {}) => {
+    if (!socket.rooms.has(room) || !data || typeof data !== 'object') return;
+    const safe = {};
+    for (const k of ['q','nm','ing','x','y','a','hp','dm','id','sk']) {
+      const v = data[k];
+      if (typeof v === 'string') safe[k] = v.slice(0, 32);
+      else if (typeof v === 'number' || typeof v === 'boolean') safe[k] = v;
+    }
+    presence.set(socket.id + ':' + room, safe);
+    publishState(room);
+  });
+
+  socket.on('room:emit', ({ room, event, data } = {}) => {
+    if (!socket.rooms.has(room) || typeof event !== 'string' || !/^(match|shot|dmg|aoe|slash|ko)$/.test(event)) return;
+    socket.to(room).emit('room:event', { room, event, data, peer: socket.id });
+    socket.emit('room:event', { room, event, data, peer: socket.id });
+  });
+
+  socket.on('room:leave', async ({ room } = {}, ack = () => {}) => {
+    if (typeof room !== 'string') return ack({ ok: false });
+    await socket.leave(room);
+    presence.delete(socket.id + ':' + room);
+    publishState(room);
+    ack({ ok: true });
+  });
+
+  socket.on('disconnecting', () => {
+    for (const room of socket.rooms) {
+      if (room === socket.id) continue;
+      presence.delete(socket.id + ':' + room);
+      setTimeout(() => publishState(room), 0);
+    }
+  });
+});
+
+const port = process.env.PORT || 3000;
+server.listen(port, '0.0.0.0', () => console.log(`NEON NIGHT FIGHT listening on ${port}`));
