@@ -38,7 +38,7 @@ function removeFromQueue(socketId) {
 }
 function matchPlayers(players, forcedByTimeout = false) {
   if (!players.length) return;
-  const room = 'nnf_' + crypto.randomBytes(7).toString('hex');
+  const room = 'a' + crypto.randomBytes(7).toString('hex');
   const ids = players.map(p => p.id);
   const bots = Math.max(0, MAX_PLAYERS - players.length);
   const packet = {
@@ -47,7 +47,7 @@ function matchPlayers(players, forcedByTimeout = false) {
     humans: players.length,
     bots,
     maxPlayers: MAX_PLAYERS,
-    reason: forcedByTimeout ? 'timeout' : 'players'
+    reason: forcedByTimeout ? 'timeout' : 'full'
   };
   for (const player of players) {
     waiting.delete(player.id);
@@ -56,19 +56,20 @@ function matchPlayers(players, forcedByTimeout = false) {
   }
 }
 function processQueue() {
-  const now = Date.now();
-  let queue = [...waiting.values()].sort((a, b) => a.joinedAt - b.joinedAt);
-  while (queue.length >= 2) {
-    const group = queue.splice(0, MAX_PLAYERS);
-    matchPlayers(group, false);
+  // Start immediately only when all six human slots are filled.
+  // Otherwise, the oldest queued player starts after 20 seconds and
+  // the remaining slots are filled with AI by the game client.
+  while (waiting.size) {
+    const queue = [...waiting.values()].sort((a, b) => a.joinedAt - b.joinedAt);
+    const oldest = queue[0];
+    const full = queue.length >= MAX_PLAYERS;
+    const timedOut = Date.now() - oldest.joinedAt >= WAIT_MS;
+    if (!full && !timedOut) break;
+    matchPlayers(queue.slice(0, MAX_PLAYERS), !full);
   }
-  // A lone player is never left waiting longer than 20 seconds.
-  queue = [...waiting.values()].sort((a, b) => a.joinedAt - b.joinedAt);
-  while (queue.length && now - queue[0].joinedAt >= WAIT_MS) {
-    const first = queue.shift();
-    matchPlayers([first], true);
-  }
-}setInterval(processQueue, 250);
+}
+const queueTimer = setInterval(processQueue, 250);
+if (queueTimer.unref) queueTimer.unref();
 
 io.on('connection', socket => {
   socket.on('room:join', async ({ room } = {}, ack = () => {}) => {
@@ -97,6 +98,7 @@ io.on('connection', socket => {
 
   socket.on('room:emit', ({ room, event, data } = {}) => {
     if (!socket.rooms.has(room) || typeof event !== 'string' || !/^(match|shot|dmg|aoe|slash|ko)$/.test(event)) return;
+    // Match creation is server-authoritative; clients cannot create or spoof matches.
     if (room === MATCH_ROOM && event === 'match') return;
     const safeData = data && typeof data === 'object' ? data : {};
     socket.to(room).emit('room:event', { room, event, data: safeData, peer: socket.id });
