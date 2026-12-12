@@ -4,6 +4,7 @@
     return;
   }
   const socket = io({ transports: ['websocket', 'polling'], reconnection: true });
+  const rooms = new Map();
 
   class OnlineRoom {
     constructor(name, peer, initialPeers) {
@@ -30,21 +31,27 @@
       return this;
     }
     peers() {
-      const list = this.state.map(p => ({ ...p, sameTab: p.peer === socket.id, isMe: p.peer === socket.id }));
-      if (!list.some(p => p.peer === socket.id))
-        list.push({ peer: socket.id || this.peer, kind: 'viewer', sameTab: true, isMe: true, presence: {} });
-      return list;
+      const others = this.state.map(p => ({ ...p, sameTab: p.peer === socket.id, isMe: p.peer === socket.id }));
+      if (!others.some(p => p.peer === socket.id)) {
+        others.push({ peer: socket.id || this.peer, kind: 'viewer', sameTab: true, isMe: true, presence: {} });
+      }
+      return others;
     }
     presence(data) {
       socket.emit('room:presence', { room: this.name, data });
       return Promise.resolve();
     }
     emit(event, data) {
-      socket.emit('room:emit', { room: this.name, event, data });
-      return Promise.resolve();
+      return new Promise(resolve => {
+        socket.emit('room:emit', { room: this.name, event, data });
+        resolve();
+      });
     }
     leave() {
-      return new Promise(resolve => socket.emit('room:leave', { room: this.name }, () => resolve()));
+      return new Promise(resolve => {
+        socket.emit('room:leave', { room: this.name }, () => resolve());
+        rooms.delete(this.name);
+      });
     }
   }
 
@@ -66,7 +73,9 @@
               else reject(new Error('Could not join room'));
             });
           });
-          return new OnlineRoom(name, result.peer, result.peers);
+          const room = new OnlineRoom(name, result.peer, result.peers);
+          rooms.set(name, room);
+          return room;
         }
       };
     }
