@@ -8,8 +8,10 @@ const server = http.createServer(app);
 const io = new Server(server, {
   cors: { origin: true, methods: ['GET', 'POST'] },
   transports: ['websocket', 'polling'],
-  pingInterval: 10000,
-  pingTimeout: 20000
+  perMessageDeflate: false,
+  httpCompression: false,
+  pingInterval: 15000,
+  pingTimeout: 25000
 });
 
 app.use(express.static('public', { extensions: ['html'] }));
