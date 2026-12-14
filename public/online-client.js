@@ -55,7 +55,7 @@
     }
   }
 
-  window.claude = {
+  window.nnfOnline = {
     use: async kind => {
       if (kind !== 'room') throw new Error('Unsupported service');
       return {
