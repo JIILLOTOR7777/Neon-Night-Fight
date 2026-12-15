@@ -126,11 +126,13 @@ const B=[{id:'ruby',ruby:1,n:'루비',c:'#ff2d6f',hp:3700,sp:3.5,dmg:650,rng:380
 {id:'ev',ruby:1,n:'이브이',c:'#b066ff',how:'코튼 보유 + 트로피 200개',bounce:2,hp:3500,sp:3.3,dmg:600,rng:480,bs:15,pel:1,spr:0,rl:70,u:{n:'리부트'},T:{ac:'#b066ff',hair:'#e8e0ff',hair2:'#c4b2ff',eye:'#c28bff',hood:'#15102a',body:'#15102a',long:0,ears:0,cross:0,fang:0,evh:1,armor:1}},
 {id:'sonia',ruby:1,n:'소니아',c:'#ff6fd8',how:'트로피 80개',ls:.25,hp:3400,sp:3.6,dmg:640,rng:430,bs:13,pel:1,spr:0,rl:68,u:{n:'악마 각성'},
 T:{ac:'#ff6fd8',hair:'#f2e6ff',hair2:'#d9c4ff',eye:'#a99bd8',hood:'#f2e6ff',body:'#efe8ff',long:1,b1:'#f2e6ff',b2:'#dcc8ff',ears:0,cross:1,fang:0,son:1},
+{id:'jake',ruby:1,n:'제이크',c:'#b58cff',how:'전설 · 신규 캐릭터',atk:'throw',fx:'slow',ar:90,hp:4200,sp:3.2,dmg:820,rng:520,bs:14,pel:1,spr:.06,rl:76,u:{n:'제인의 영혼'},T:{ac:'#b58cff',hair:'#171322',hair2:'#29223b',eye:'#77708d',hood:'#090812',body:'#11101a',long:0,ears:0,cross:0,fang:0,suit:1,tie:1,flower:1}},
 dv:{id:'sonia',ruby:1,n:'소니아(악마)',c:'#ff2a55',atk:'melee',ls:.45,hp:3400,sp:4.7,dmg:1150,rng:140,bs:0,pel:1,spr:0,rl:28,u:{n:'악마 각성'},
 T:{ac:'#ff2a55',hair:'#1b0d22',hair2:'#ff2a55',eye:'#ff2a3a',hood:'#1b0d22',body:'#1a0a14',long:1,b1:'#1b0d22',b2:'#3a1030',ears:0,cross:1,fang:1,son:1,dem:1,wing:1}}}];let T=B[0].T,fxs=[];
 const RARN=['기본','레어','에픽','신화','전설'],RARC=['#9aa4b2','#4aa3ff','#b066ff','#ff4d6d','#ffb020'];
 function powerOf(b){const burst=(b.dmg||0)*(b.pel||1),dps=burst*60/(b.rl||70),rg=b.atk==='melee'?.45:Math.min(1.3,(b.rng||400)/400);let bn=0;if(b.pierce)bn+=.12;if(b.hack)bn+=.2;if(b.bounce)bn+=.12;if(b.df||b.dv)bn+=.35;if(b.atk==='throw')bn+=.1;if(b.shield)bn+=.1;return(b.hp/3500)*.3+(dps/560)*.3+rg*.15+(b.sp/3.6)*.1+bn}
 B.forEach(b=>{b.pw=powerOf(b);b.rar=b.id==='ruby'?0:b.pw<1.05?1:b.pw<1.24?2:b.pw<1.35?3:4});
+B.find(b=>b.id==='jake').rar=4;
 const pil=[];[400,700,1000,1300].forEach(a=>[300,600,900].forEach(b=>pil.push([a,b,70,70])));
 const MP=[{n:'네온 시티',d:'기본 · 엄폐물 많음',wl:WL,zn:[],g:'#18f0ff14',b:'#ff2bd6',w:'#18f0ff',bg:'#07050f'},
 {n:'서버룸',d:'기둥 미로 · 정면 승부',wl:pil,zn:[],g:'#18ff8a18',b:'#18ff8a',w:'#18ff8a',bg:'#030a08'},
@@ -157,6 +159,7 @@ add('vexior','betel','베텔게우스',{t:'cw',n:5},{ac:'#b08cff',hood:'#150a25'
 B[0].skins.push({id:'sapphire',n:'사파이어',img:'ruby3',cond:{t:'pc',n:20},T:{...B[0].skins[1].T,ac:'#3b6bff',hair:'#7d8cff',hair2:'#5a6bff',eye:'#3b8bff',b1:'#6b7bff',b2:'#9aa8ff'}});
 add('jester','void','보이드 조커',{t:'cw',n:10},{ac:'#a05cff',pA:'#c04fff',pB:'#4fc3ff',bowA:'#7a5cff',legA:'#7a5cff',body:'#10102a'});B.find(b=>b.id==='jester').skins[1].img='jester2';
 add('ev','cotton','코튼 스킨',{t:'cw',n:5},{toy:1,armor:1,body:'#ece6ff',hood:'#f4efff',hair:'#f4efff',eye:'#d6a8ff',ac:'#c28bff'});B.find(b=>b.id==='ev').skins[1].img='ev2';
+add('cotton','darkcloud','먹구름',{t:'cw',n:5},{ac:'#7860a8',hair:'#d8d0ec',hair2:'#aaa0c9',eye:'#9b88d5',hood:'#171321',body:'#171321',b1:'#c9c1df',b2:'#77708d',long:1,cot:1,bunny:1,cloud:1});B.find(b=>b.id==='cotton').skins.at(-1).img='cotton';
 })();
 const price=n=>Math.max(1,Math.ceil(n*(1-LV.sale)));
 const condTxt=(k,c)=>{const q=k.cond||{t:'free'};return q.t==='free'?'기본 제공':q.t==='tr'?'트로피 '+q.n+'개':q.t==='cw'?c.n+'로 승리 '+q.n+'회':q.t==='pc'?'제작소 뽑기 '+q.n+'회':'상점 보석 '+price(q.g)};
@@ -365,9 +368,24 @@ function gamble(e){const[t]=near(e),k=Math.random(),tx=t?t.x:e.x+Math.cos(e.ang)
 if(k<.4){for(let i=0;i<10;i++){const a=Math.random()*6.283,rr=Math.random()*220;thrTo(e,tx+Math.cos(a)*rr,ty+Math.sin(a)*rr,65,600)}if(e===P)toast('카드 폭풍!')}
 else if(k<.7){e.hp=Math.min(e.mh,e.hp+2200);fxs.push({x:e.x,y:e.y,r:10,l:22,c:'#ff5a8a'});if(e===P)toast('하트! 체력 회복')}
 else{thrTo(e,tx,ty,170,2000);if(e===P)toast('조커 폭탄!')}}
+function janeAssist(e){
+ e.janeUntil=Date.now()+15000; e.janePulse=0;
+ if(e.janeTimer)clearInterval(e.janeTimer);
+ if(e===P)toast('제인의 영혼이 15초 동안 함께합니다!');
+ e.janeTimer=setInterval(()=>{
+  if(st!=='play'||e.hp<=0||Date.now()>e.janeUntil){clearInterval(e.janeTimer);e.janeTimer=null;return;}
+  e.janePulse++;
+  ents.forEach(o=>{if(o.hp<=0||o.rem||Math.hypot(o.x-e.x,o.y-e.y)>260)return;
+   const ally=o===e||(isT()&&o.tm===e.tm);
+   if(ally){o.hp=Math.min(o.mh,o.hp+420);fxs.push({x:o.x,y:o.y,r:22,l:20,c:'#d9c8ff'});}
+   else{o.hp-=420;o.lk=e;fxs.push({x:o.x,y:o.y,r:25,l:20,c:'#a879ff'});}
+  });
+  fxs.push({x:e.x,y:e.y,r:260,l:24,c:'#c9a8ff'});
+ },5000);
+}
 function ult(e){if((e.ch||0)<100||e.hp<=0||e.dm>0)return;e.ch=0;const b=e.b;
 if(b.id==='ruby'){for(let i=0;i<20;i++){const q=i/20*6.283;addB({x:e.x,y:e.y,vx:Math.cos(q)*11,vy:Math.sin(q)*11,l:36,o:e,d:520,c:b.c})}}
-else if(b.id==='grope'){const a=e.ang;for(let i=0;i<24;i++){const nx=e.x+Math.cos(a)*8,ny=e.y+Math.sin(a)*8;if(!hit(nx,ny,e.r)){e.x=nx;e.y=ny}}for(let i=-4;i<=4;i++){const q=a+i*.17;addB({x:e.x,y:e.y,vx:Math.cos(q)*13,vy:Math.sin(q)*13,l:24,o:e,d:750,c:b.c})}}else if(b.id==='sonia')demon(e);else if(b.id==='jable')chaos(e);else if(b.id==='cotton')peace(e);else if(b.id==='ev')reboot(e);else if(b.id==='calvert')hack(e);else if(b.id==='jason'){e.buff=300;e.inv=20}else if(b.id==='vexior')shadow(e);else if(b.id==='jester')gamble(e);else if(b.id==='tankril'){aoe(e,270,2600,e.x,e.y,'stun');e.ar=300}else{e.inv=180;aoe(e,130,600)}
+else if(b.id==='grope'){const a=e.ang;for(let i=0;i<24;i++){const nx=e.x+Math.cos(a)*8,ny=e.y+Math.sin(a)*8;if(!hit(nx,ny,e.r)){e.x=nx;e.y=ny}}for(let i=-4;i<=4;i++){const q=a+i*.17;addB({x:e.x,y:e.y,vx:Math.cos(q)*13,vy:Math.sin(q)*13,l:24,o:e,d:750,c:b.c})}}else if(b.id==='sonia')demon(e);else if(b.id==='jable')chaos(e);else if(b.id==='cotton')peace(e);else if(b.id==='ev')reboot(e);else if(b.id==='calvert')hack(e);else if(b.id==='jason'){e.buff=300;e.inv=20}else if(b.id==='vexior')shadow(e);else if(b.id==='jester')gamble(e);else if(b.id==='jake')janeAssist(e);else if(b.id==='tankril'){aoe(e,270,2600,e.x,e.y,'stun');e.ar=300}else{e.inv=180;aoe(e,130,600)}
 fxs.push({x:e.x,y:e.y,r:10,l:22,c:b.c})}
 function pult(){const[t,d]=near(P);if(t&&d<600)P.ang=Math.atan2(t.y-P.y,t.x-P.x);ult(P)}
 function ai(e){if(e.stun>0)return;const[t,d]=near(e);if(!t)return;const a=Math.atan2(t.y-e.y,t.x-e.x);e.ang=a;if(--e.cd<=0){e.sd=Math.random()<.5?1:-1;e.cd=60+Math.random()*90}
