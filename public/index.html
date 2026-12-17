@@ -124,11 +124,12 @@ const B=[{id:'ruby',ruby:1,n:'루비',c:'#ff2d6f',hp:3700,sp:3.5,dmg:650,rng:380
 {id:'jable',ruby:1,n:'제이블',c:'#9b5cff',how:'데스매치 한 판에서 처치 12개',hp:3100,sp:4.0,dmg:760,rng:470,bs:16,pel:2,spr:.07,rl:72,u:{n:'카오스'},T:{ac:'#9b5cff',hair:'#2a2540',hair2:'#4a3f6b',eye:'#b58cff',hood:'#120a22',body:'#0d0a18',long:0,ears:0,cross:1,fang:0,mask:1}},
 {id:'cotton',ruby:1,n:'코튼',c:'#c9a8ff',how:'쇼다운 듀오 우승 3회',atk:'throw',fx:'slow',ar:95,hp:3200,sp:3.5,dmg:420,rng:380,bs:9,pel:1,spr:0,rl:70,u:{n:'구름 이불'},T:{ac:'#c9a8ff',hair:'#ece4ff',hair2:'#cdbdf5',eye:'#8f7fc8',hood:'#ece4ff',body:'#efe8ff',long:1,b1:'#ece4ff',b2:'#d5c8ff',ears:0,cross:0,fang:0,cot:1,bunny:1}},
 {id:'ev',ruby:1,n:'이브이',c:'#b066ff',how:'코튼 보유 + 트로피 200개',bounce:2,hp:3500,sp:3.3,dmg:600,rng:480,bs:15,pel:1,spr:0,rl:70,u:{n:'리부트'},T:{ac:'#b066ff',hair:'#e8e0ff',hair2:'#c4b2ff',eye:'#c28bff',hood:'#15102a',body:'#15102a',long:0,ears:0,cross:0,fang:0,evh:1,armor:1}},
+
 {id:'sonia',ruby:1,n:'소니아',c:'#ff6fd8',how:'트로피 80개',ls:.25,hp:3400,sp:3.6,dmg:640,rng:430,bs:13,pel:1,spr:0,rl:68,u:{n:'악마 각성'},
 T:{ac:'#ff6fd8',hair:'#f2e6ff',hair2:'#d9c4ff',eye:'#a99bd8',hood:'#f2e6ff',body:'#efe8ff',long:1,b1:'#f2e6ff',b2:'#dcc8ff',ears:0,cross:1,fang:0,son:1},
-{id:'jake',ruby:1,n:'제이크',c:'#b58cff',how:'전설 · 신규 캐릭터',atk:'throw',fx:'slow',ar:90,hp:4200,sp:3.2,dmg:820,rng:520,bs:14,pel:1,spr:.06,rl:76,u:{n:'제인의 영혼'},T:{ac:'#b58cff',hair:'#171322',hair2:'#29223b',eye:'#77708d',hood:'#090812',body:'#11101a',long:0,ears:0,cross:0,fang:0,suit:1,tie:1,flower:1}},
 dv:{id:'sonia',ruby:1,n:'소니아(악마)',c:'#ff2a55',atk:'melee',ls:.45,hp:3400,sp:4.7,dmg:1150,rng:140,bs:0,pel:1,spr:0,rl:28,u:{n:'악마 각성'},
-T:{ac:'#ff2a55',hair:'#1b0d22',hair2:'#ff2a55',eye:'#ff2a3a',hood:'#1b0d22',body:'#1a0a14',long:1,b1:'#1b0d22',b2:'#3a1030',ears:0,cross:1,fang:1,son:1,dem:1,wing:1}}}];let T=B[0].T,fxs=[];
+T:{ac:'#ff2a55',hair:'#1b0d22',hair2:'#ff2a55',eye:'#ff2a3a',hood:'#1b0d22',body:'#1a0a14',long:1,b1:'#1b0d22',b2:'#3a1030',ears:0,cross:1,fang:1,son:1,dem:1,wing:1}}},
+{id:'jake',ruby:1,n:'제이크',c:'#b58cff',how:'전설 · 신규 캐릭터',atk:'throw',fx:'slow',ar:90,hp:4200,sp:3.2,dmg:820,rng:520,bs:14,pel:1,spr:.06,rl:76,u:{n:'제인의 영혼'},T:{ac:'#b58cff',hair:'#171322',hair2:'#29223b',eye:'#77708d',hood:'#090812',body:'#11101a',long:0,ears:0,cross:0,fang:0,suit:1,tie:1,flower:1}}];let T=B[0].T,fxs=[];
 const RARN=['기본','레어','에픽','신화','전설'],RARC=['#9aa4b2','#4aa3ff','#b066ff','#ff4d6d','#ffb020'];
 function powerOf(b){const burst=(b.dmg||0)*(b.pel||1),dps=burst*60/(b.rl||70),rg=b.atk==='melee'?.45:Math.min(1.3,(b.rng||400)/400);let bn=0;if(b.pierce)bn+=.12;if(b.hack)bn+=.2;if(b.bounce)bn+=.12;if(b.df||b.dv)bn+=.35;if(b.atk==='throw')bn+=.1;if(b.shield)bn+=.1;return(b.hp/3500)*.3+(dps/560)*.3+rg*.15+(b.sp/3.6)*.1+bn}
 B.forEach(b=>{b.pw=powerOf(b);b.rar=b.id==='ruby'?0:b.pw<1.05?1:b.pw<1.24?2:b.pw<1.35?3:4});
