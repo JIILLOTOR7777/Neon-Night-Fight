@@ -3,7 +3,7 @@
     console.error('Socket.IO client failed to load');
     return;
   }
-  const socket = io({ transports: ['websocket', 'polling'], reconnection: true });
+  const socket = io({ transports: ['polling', 'websocket'], tryAllTransports: true, reconnection: true, timeout: 20000 });
   const rooms = new Map();
 
   class OnlineRoom {
