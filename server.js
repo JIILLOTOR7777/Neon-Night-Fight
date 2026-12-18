@@ -1,7 +1,10 @@
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
+const { WebSocketServer, WebSocket } = require('ws');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
 const app = express();
 const server = http.createServer(app);
@@ -13,117 +16,213 @@ const io = new Server(server, {
   pingInterval: 15000,
   pingTimeout: 25000
 });
+const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
+const docs = new Map();
+const clients = new Set();
+const rooms = new Map();
+const docSubs = new Map();
+const docSubIds = new Map();
+const querySubs = new Map();
+const STORE_FILE = path.join(__dirname, 'data-store.json');
+
+try {
+  const saved = JSON.parse(fs.readFileSync(STORE_FILE, 'utf8'));
+  if (saved && typeof saved === 'object') Object.entries(saved).forEach(([k, v]) => docs.set(k, v));
+} catch (_) {}
+
+let persistTimer = null;
+function persist() {
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    fs.promises.writeFile(STORE_FILE, JSON.stringify(Object.fromEntries(docs)), 'utf8')
+      .catch(err => console.error('Could not persist game data:', err.message));
+  }, 250);
+  if (persistTimer.unref) persistTimer.unref();
+}
 
 app.use(express.static('public', { extensions: ['html'] }));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'NEON NIGHT FIGHT' }));
+app.get('/api/leaderboard', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(queryDocs('lb', 'tr', 'desc', 0).map(d => ({ id: d.id, ...d.data })));
+});
 
-const presence = new Map();
-const waiting = new Map();
-const MATCH_ROOM = 'matchmaking';
-const MAX_PLAYERS = 6;
-const WAIT_MS = 20000;
+function send(ws, packet) {
+  if (ws.readyState === WebSocket.OPEN) {
+    try { ws.send(JSON.stringify(packet)); } catch (_) {}
+  }
+}
+function safePath(value) {
+  return typeof value === 'string' && value.length <= 240 &&
+    (/^lb\/[a-zA-Z0-9_-]{1,100}$/.test(value) ||
+     /^data\/users\/[a-zA-Z0-9_-]{1,100}\/save$/.test(value) ||
+     value === 'cfg/live');
+}
+function queryDocs(col, order, dir, limit) {
+  const prefix = String(col || '') + '/';
+  const list = [...docs.entries()]
+    .filter(([key, value]) => key.startsWith(prefix) && key.slice(prefix.length).length > 0 && value && typeof value === 'object')
+    .map(([key, value]) => ({ id: key.slice(prefix.length), data: value }));
+  list.sort((a, b) => {
+    const av = a.data[order], bv = b.data[order];
+    const cmp = typeof av === 'number' || typeof bv === 'number'
+      ? (Number(av) || 0) - (Number(bv) || 0)
+      : String(av ?? '').localeCompare(String(bv ?? ''));
+    return dir === 'desc' ? -cmp : cmp;
+  });
+  return limit > 0 ? list.slice(0, Math.min(limit, 5000)) : list.slice(0, 5000);
+}
+function roomPeers(room) {
+  return [...(rooms.get(room) || [])]
+    .filter(c => c.ws.readyState === WebSocket.OPEN)
+    .map(c => ({ peer: c.id, presence: c.presence.get(room) || {} }));
+}
+function publishPeers(room) {
+  const packet = { t: 'peers', room, list: roomPeers(room) };
+  for (const c of rooms.get(room) || []) send(c.ws, packet);
+}
+function sendQuery(ws, sub) {
+  send(ws, { t: 'snap', sid: sub.sid, docs: queryDocs(sub.col, sub.order, sub.dir, sub.limit) });
+}
+function cleanup(client) {
+  clients.delete(client);
+  for (const room of client.rooms) {
+    const members = rooms.get(room);
+    if (members) {
+      members.delete(client);
+      if (!members.size) rooms.delete(room);
+      else publishPeers(room);
+    }
+  }
+  client.rooms.clear();
+  docSubs.delete(client.ws);
+  docSubIds.delete(client.ws);
+  querySubs.delete(client.ws);
+}
 
-function roomState(room) {
-  const ids = [...(io.sockets.adapter.rooms.get(room) || [])];
-  return ids.map(id => ({
-    peer: id,
-    kind: 'viewer',
-    sameTab: false,
-    presence: presence.get(id + ':' + room) || {}
-  }));
-}
-function publishState(room) {
-  io.to(room).emit('room:state', { room, peers: roomState(room) });
-}
-function removeFromQueue(socketId) {
-  waiting.delete(socketId);
-}
-function matchPlayers(players, forcedByTimeout = false) {
-  if (!players.length) return;
-  const room = 'a' + crypto.randomBytes(7).toString('hex');
-  const ids = players.map(p => p.id);
-  const bots = Math.max(0, MAX_PLAYERS - players.length);
-  const packet = {
-    room,
-    m: ids,
-    humans: players.length,
-    bots,
-    maxPlayers: MAX_PLAYERS,
-    reason: forcedByTimeout ? 'timeout' : 'full'
+app.get('/api/leaderboard', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(queryDocs('lb', 'tr', 'desc', 0).map(d => ({ id: d.id, ...d.data })));
+});
+
+server.on('upgrade', (req, socket, head) => {
+  let pathname = '/';
+  try { pathname = new URL(req.url, 'http://localhost').pathname; } catch (_) {}
+  if (pathname !== '/') return;
+  wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
+});
+
+wss.on('connection', ws => {
+  const client = {
+    ws, id: crypto.randomBytes(10).toString('hex'), uid: '',
+    rooms: new Set(), presence: new Map()
   };
-  for (const player of players) {
-    waiting.delete(player.id);
-    const s = io.sockets.sockets.get(player.id);
-    if (s) s.emit('room:event', { room: MATCH_ROOM, event: 'match', data: packet, peer: 'server' });
-  }
-}
-function processQueue() {
-  // Start immediately only when all six human slots are filled.
-  // Otherwise, the oldest queued player starts after 20 seconds and
-  // the remaining slots are filled with AI by the game client.
-  while (waiting.size) {
-    const queue = [...waiting.values()].sort((a, b) => a.joinedAt - b.joinedAt);
-    const oldest = queue[0];
-    const full = queue.length >= MAX_PLAYERS;
-    const timedOut = Date.now() - oldest.joinedAt >= WAIT_MS;
-    if (!full && !timedOut) break;
-    matchPlayers(queue.slice(0, MAX_PLAYERS), !full);
-  }
-}
-const queueTimer = setInterval(processQueue, 250);
-if (queueTimer.unref) queueTimer.unref();
+  clients.add(client);
+  ws.on('message', raw => {
+    let m;
+    try { m = JSON.parse(raw.toString()); } catch (_) { return; }
+    if (!m || typeof m.t !== 'string') return;
 
-io.on('connection', socket => {
-  socket.on('room:join', async ({ room } = {}, ack = () => {}) => {
-    if (typeof room !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(room)) return ack({ ok: false });
-    await socket.join(room);
-    presence.set(socket.id + ':' + room, {});
-    if (room === MATCH_ROOM && !waiting.has(socket.id)) {
-      waiting.set(socket.id, { id: socket.id, joinedAt: Date.now() });
+    if (m.t === 'hello') {
+      client.uid = String(m.uid || '').slice(0, 100);
+      return send(ws, { t: 'hello', id: client.id });
     }
-    ack({ ok: true, peer: socket.id, peers: roomState(room) });
-    publishState(room);
-    processQueue();
-  });
-
-  socket.on('room:presence', ({room, data} = {}) => {
-    if (!socket.rooms.has(room) || !data || typeof data !== 'object') return;
-    const safe = {};
-    for (const k of ['q','nm','ing','x','y','a','hp','dm','id','sk']) {
-      const v = data[k];
-      if (typeof v === 'string') safe[k] = v.slice(0, 32);
-      else if (typeof v === 'number' || typeof v === 'boolean') safe[k] = v;
+    if (m.t === 'join') {
+      const room = String(m.room || '');
+      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(room)) return;
+      if (!rooms.has(room)) rooms.set(room, new Set());
+      rooms.get(room).add(client);
+      client.rooms.add(room);
+      send(ws, { t: 'peers', room, list: roomPeers(room) });
+      publishPeers(room);
+      return;
     }
-    presence.set(socket.id + ':' + room, safe);
-    publishState(room);
-  });
-
-  socket.on('room:emit', ({ room, event, data } = {}) => {
-    if (!socket.rooms.has(room) || typeof event !== 'string' || !/^(match|shot|dmg|aoe|slash|ko)$/.test(event)) return;
-    // Match creation is server-authoritative; clients cannot create or spoof matches.
-    if (room === MATCH_ROOM && event === 'match') return;
-    const safeData = data && typeof data === 'object' ? data : {};
-    socket.to(room).emit('room:event', { room, event, data: safeData, peer: socket.id });
-    socket.emit('room:event', { room, event, data: safeData, peer: socket.id });
-  });
-
-  socket.on('room:leave', async ({ room } = {}, ack = () => {}) => {
-    if (typeof room !== 'string') return ack({ ok: false });
-    if (room === MATCH_ROOM) removeFromQueue(socket.id);
-    await socket.leave(room);
-    presence.delete(socket.id + ':' + room);
-    publishState(room);
-    ack({ ok: true });
-  });
-
-  socket.on('disconnecting', () => {
-    removeFromQueue(socket.id);
-    for (const room of socket.rooms) {
-      if (room === socket.id) continue;
-      presence.delete(socket.id + ':' + room);
-      setTimeout(() => publishState(room), 0);
+    if (m.t === 'pres') {
+      const room = String(m.room || '');
+      if (!client.rooms.has(room) || !m.p || typeof m.p !== 'object') return;
+      const p = {};
+      for (const k of ['q','nm','ing','x','y','a','hp','dm','id','sk']) {
+        const v = m.p[k];
+        if (typeof v === 'string') p[k] = v.slice(0, 32);
+        else if (typeof v === 'number' || typeof v === 'boolean') p[k] = v;
+      }
+      client.presence.set(room, p);
+      return publishPeers(room);
+    }
+    if (m.t === 'emit') {
+      const room = String(m.room || '');
+      if (!client.rooms.has(room) || typeof m.topic !== 'string' ||
+          !/^(match|shot|dmg|aoe|slash|ko)$/.test(m.topic)) return;
+      const packet = {
+        t: 'msg', room, topic: m.topic,
+        data: m.data && typeof m.data === 'object' ? m.data : {},
+        peer: client.id
+      };
+      for (const c of rooms.get(room) || []) send(c.ws, packet);
+      return;
+    }
+    if (m.t === 'leave') {
+      const room = String(m.room || '');
+      const members = rooms.get(room);
+      if (members) {
+        members.delete(client);
+        if (!members.size) rooms.delete(room);
+        else publishPeers(room);
+      }
+      client.rooms.delete(room);
+      client.presence.delete(room);
+      return;
+    }
+    if (m.t === 'dget') {
+      if (!safePath(m.path)) return send(ws, { t: 'dget', rid: m.rid, exists: false, data: null });
+      const value = docs.get(m.path);
+      return send(ws, { t: 'dget', rid: m.rid, exists: value !== undefined, data: value || null });
+    }
+    if (m.t === 'dset') {
+      if (!safePath(m.path) || !m.data || typeof m.data !== 'object' || Array.isArray(m.data)) return;
+      docs.set(m.path, m.data);
+      persist();
+      for (const [subWs, pathname] of docSubs) {
+        if (pathname === m.path) {
+          const sub = docSubIds.get(subWs);
+          if (sub) send(subWs, { t: 'snap', sid: sub.sid, exists: true, data: m.data });
+        }
+      }
+      for (const [subWs, sub] of querySubs) {
+        if (sub.col === m.path.split('/')[0]) sendQuery(subWs, sub);
+      }
+      return;
+    }
+    if (m.t === 'dsub') {
+      if (!safePath(m.path) || typeof m.sid !== 'string') return;
+      docSubs.set(ws, m.path);
+      docSubIds.set(ws, { sid: m.sid });
+      const value = docs.get(m.path);
+      return send(ws, { t: 'snap', sid: m.sid, exists: value !== undefined, data: value || null });
+    }
+    if (m.t === 'qsub') {
+      const col = String(m.col || '');
+      if (!/^[a-zA-Z0-9_-]{1,80}$/.test(col) || typeof m.sid !== 'string') return;
+      const sub = {
+        sid: m.sid, col,
+        order: ['tr','g','w','bt','br'].includes(m.order) ? m.order : 'tr',
+        dir: m.dir === 'asc' ? 'asc' : 'desc',
+        limit: Math.max(0, Math.min(5000, Number(m.limit) || 0))
+      };
+      querySubs.set(ws, sub);
+      return sendQuery(ws, sub);
+    }
+    if (m.t === 'unsub') {
+      if (docSubIds.get(ws)?.sid === m.sid) {
+        docSubs.delete(ws);
+        docSubIds.delete(ws);
+      }
+      const sub = querySubs.get(ws);
+      if (sub && sub.sid === m.sid) querySubs.delete(ws);
     }
   });
+  ws.on('close', () => cleanup(client));
+  ws.on('error', () => cleanup(client));
 });
 
 const port = process.env.PORT || 3000;
