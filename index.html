@@ -130,7 +130,7 @@ var roomApi={join:function(name){return connect().then(function(w){if(!w)throw n
 var dbApi={doc:function(path){return{get:function(){return new Promise(function(res){var id=++rid;reqs[id]=res;send({t:'dget',path:path,rid:id})})},
  set:function(d){send({t:'dset',path:path,data:d});return Promise.resolve()},
  onSnapshot:function(next){var id='s'+(++sid);subs[id]=function(m){next({exists:m.exists,data:function(){return m.data}})};send({t:'dsub',path:path,sid:id});return function(){delete subs[id];send({t:'unsub',sid:id})}}}},
- collection:function(col){var q={col:col,order:'tr',dir:'desc',limit:20};var api={orderBy:function(f,d){q.order=f;q.dir=d||'asc';return api},limit:function(n){q.limit=n;return api},
+ collection:function(col){var q={col:col,order:'tr',dir:'desc',limit:0};var api={orderBy:function(f,d){q.order=f;q.dir=d||'asc';return api},limit:function(n){q.limit=n;return api},
  onSnapshot:function(next){var id='s'+(++sid);subs[id]=function(m){next({empty:!m.docs.length,docs:m.docs.map(function(d){return{id:d.id,data:function(){return d.data}}})})};send({t:'qsub',col:q.col,order:q.order,dir:q.dir,limit:q.limit,sid:id});return function(){delete subs[id];send({t:'unsub',sid:id})}}};return api}};
 window.claude={use:function(n){return connect().then(function(w){if(!w)return null;return n==='room'?roomApi:n==='db'?dbApi:n==='user'?{id:function(){return Promise.resolve(uid)}}:null})}};
 window.NNF_setServer=function(v){window.NNF_SRV=v;try{localStorage.setItem('nnf_srv',v)}catch(e){}try{ws&&ws.close()}catch(e){}ws=null;ready=null};
