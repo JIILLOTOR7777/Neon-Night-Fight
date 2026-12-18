@@ -42,9 +42,37 @@ function persist() {
 
 app.use(express.static('public', { extensions: ['html'] }));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'NEON NIGHT FIGHT' }));
-app.get('/api/leaderboard', (_req, res) => {
-  res.set('Cache-Control', 'no-store');
-  res.json(queryDocs('lb', 'tr', 'desc', 0).map(d => ({ id: d.id, ...d.data })));
+app.use('/api', (req, res, next) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+app.use(express.json({ limit: '16kb' }));
+
+app.post('/api/leaderboard', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const id = String(body.id || '');
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) return res.status(400).json({ ok: false });
+  const number = (v, max = 100000000) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+  const data = {
+    nm: String(body.nm || '?').slice(0, 10),
+    av: String(body.av || 'ruby').slice(0, 24),
+    tr: number(body.tr),
+    g: number(body.g),
+    w: number(body.w),
+    bt: number(body.bt),
+    br: Math.max(1, Math.min(7, number(body.br, 7) || 7)),
+    n: number(body.n, 500),
+    ti: String(body.ti || '').slice(0, 24)
+  };
+  docs.set('lb/' + id, data);
+  persist();
+  for (const [subWs, sub] of querySubs) {
+    if (sub.col === 'lb') sendQuery(subWs, sub);
+  }
+  res.json({ ok: true });
 });
 
 function send(ws, packet) {
