@@ -75,6 +75,62 @@ app.post('/api/leaderboard', (req, res) => {
   res.json({ ok: true });
 });
 
+
+function socialId(v) { return typeof v === 'string' && /^[A-Z0-9]{6,12}$/.test(v); }
+function socialKey(id) { return 'social/' + id; }
+function socialData(id) {
+  const d = docs.get(socialKey(id));
+  return d && typeof d === 'object' ? d : { name: '플레이어', friends: [], incoming: [], outgoing: [], invites: [] };
+}
+function saveSocial(id, data) { docs.set(socialKey(id), data); persist(); }
+app.get('/api/social/:id', (req, res) => {
+  const id = String(req.params.id || '').toUpperCase();
+  if (!socialId(id)) return res.status(400).json({ ok:false, error:'invalid_id' });
+  const d = socialData(id);
+  res.set('Cache-Control','no-store');
+  res.json({ ok:true, id, name:d.name, friends:d.friends, incoming:d.incoming, outgoing:d.outgoing, invites:d.invites });
+});
+app.post('/api/social/request', (req, res) => {
+  const from = String(req.body?.from || '').toUpperCase(), to = String(req.body?.to || '').toUpperCase();
+  const name = String(req.body?.name || '플레이어').slice(0,16);
+  if (!socialId(from) || !socialId(to) || from === to) return res.status(400).json({ok:false,error:'invalid_id'});
+  const a=socialData(from), b=socialData(to);
+  if (a.friends.includes(to)) return res.status(409).json({ok:false,error:'already_friends'});
+  if (b.incoming.some(x=>x.id===from) || a.outgoing.includes(to)) return res.status(409).json({ok:false,error:'already_sent'});
+  b.incoming.push({id:from,name}); a.outgoing.push(to);
+  saveSocial(from,a); saveSocial(to,b);
+  res.json({ok:true});
+});
+app.post('/api/social/respond', (req, res) => {
+  const id=String(req.body?.id||'').toUpperCase(), other=String(req.body?.other||'').toUpperCase();
+  const accept=!!req.body?.accept;
+  if (!socialId(id)||!socialId(other)) return res.status(400).json({ok:false});
+  const a=socialData(id), b=socialData(other);
+  const idx=a.incoming.findIndex(x=>x.id===other);
+  if(idx<0) return res.status(404).json({ok:false,error:'request_not_found'});
+  a.incoming.splice(idx,1); a.outgoing=a.outgoing.filter(x=>x!==other); b.outgoing=b.outgoing.filter(x=>x!==id);
+  if(accept){ if(!a.friends.includes(other))a.friends.push(other); if(!b.friends.includes(id))b.friends.push(id); }
+  saveSocial(id,a); saveSocial(other,b); res.json({ok:true});
+});
+app.post('/api/social/invite', (req,res)=>{
+  const from=String(req.body?.from||'').toUpperCase(), to=String(req.body?.to||'').toUpperCase();
+  if(!socialId(from)||!socialId(to)||from===to) return res.status(400).json({ok:false});
+  const a=socialData(from), b=socialData(to);
+  if(!a.friends.includes(to)) return res.status(403).json({ok:false,error:'not_friends'});
+  const room='FRIEND'+crypto.randomBytes(5).toString('hex').toUpperCase();
+  b.invites=b.invites.filter(x=>x.from!==from);
+  b.invites.push({from,name:String(req.body?.name||'친구').slice(0,16),room,at:Date.now()});
+  saveSocial(to,b); res.json({ok:true,room});
+});
+app.post('/api/social/invite/respond',(req,res)=>{
+  const id=String(req.body?.id||'').toUpperCase(), from=String(req.body?.from||'').toUpperCase();
+  if(!socialId(id)||!socialId(from)) return res.status(400).json({ok:false});
+  const d=socialData(id), i=d.invites.findIndex(x=>x.from===from);
+  if(i<0) return res.status(404).json({ok:false});
+  const inv=d.invites.splice(i,1)[0]; saveSocial(id,d);
+  res.json({ok:true,room:inv.room});
+});
+
 function send(ws, packet) {
   if (ws.readyState === WebSocket.OPEN) {
     try { ws.send(JSON.stringify(packet)); } catch (_) {}
