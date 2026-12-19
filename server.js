@@ -79,7 +79,7 @@ app.post('/api/leaderboard', (req, res) => {
 
 
 function socialId(v) { return typeof v === 'string' && /^[A-Z0-9_-]{6,100}$/.test(v); }
-function cleanNick(v) { return String(v || '').normalize('NFKC').trim().replace(/[\\u0000-\\u001f\\u007f]/g, '').slice(0, 10); }
+function cleanNick(v) { return String(v || '').normalize('NFKC').trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 10); }
 function nicknameOwner(name, exceptId = '') {
   const key = cleanNick(name).toLocaleLowerCase('ko-KR');
   if (!key) return null;
@@ -151,7 +151,7 @@ app.post('/api/social/invite', (req,res)=>{
   if(!a.friends.includes(to)) return res.status(403).json({ok:false,error:'not_friends'});
   const room='FRIEND'+crypto.randomBytes(5).toString('hex').toUpperCase();
   b.invites=b.invites.filter(x=>x.from!==from);
-  b.invites.push({from,name:String(req.body?.name||'친구').slice(0,16),room,at:Date.now()});
+  b.invites.push({from,name:String(req.body?.name||'친구').slice(0,16),room:String(req.body?.room||room).replace(/[^a-zA-Z0-9_-]/g,'').slice(0,80)||room,team:Math.max(0,Math.min(1,Number(req.body?.team)||0)),at:Date.now()});
   saveSocial(to,b); res.json({ok:true,room});
 });
 app.post('/api/social/invite/respond',(req,res)=>{
@@ -160,7 +160,7 @@ app.post('/api/social/invite/respond',(req,res)=>{
   const d=socialData(id), i=d.invites.findIndex(x=>x.from===from);
   if(i<0) return res.status(404).json({ok:false});
   const inv=d.invites.splice(i,1)[0]; saveSocial(id,d);
-  res.json({ok:true,room:inv.room});
+  res.json({ok:true,room:inv.room,team:Math.max(0,Math.min(1,Number(inv.team)||0))});
 });
 
 function send(ws, packet) {
