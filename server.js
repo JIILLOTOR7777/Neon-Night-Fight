@@ -57,7 +57,7 @@ app.post('/api/leaderboard', (req, res) => {
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) return res.status(400).json({ ok: false });
   const number = (v, max = 100000000) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
   const data = {
-    nm: String(body.nm || '?').slice(0, 10),
+    nm: cleanNick(body.nm || '?'),
     av: String(body.av || 'ruby').slice(0, 24),
     tr: number(body.tr),
     g: number(body.g),
@@ -67,6 +67,8 @@ app.post('/api/leaderboard', (req, res) => {
     n: number(body.n, 500),
     ti: String(body.ti || '').slice(0, 24)
   };
+  if (data.nm.length < 2) return res.status(400).json({ ok:false, error:'invalid_nickname' });
+  if (nicknameOwner(data.nm, id)) return res.status(409).json({ ok:false, error:'nickname_taken' });
   docs.set('lb/' + id, data);
   persist();
   for (const [subWs, sub] of querySubs) {
@@ -76,7 +78,35 @@ app.post('/api/leaderboard', (req, res) => {
 });
 
 
-function socialId(v) { return typeof v === 'string' && /^[A-Z0-9]{6,12}$/.test(v); }
+function socialId(v) { return typeof v === 'string' && /^[A-Z0-9_-]{6,100}$/.test(v); }
+function cleanNick(v) { return String(v || '').normalize('NFKC').trim().replace(/[\\u0000-\\u001f\\u007f]/g, '').slice(0, 10); }
+function nicknameOwner(name, exceptId = '') {
+  const key = cleanNick(name).toLocaleLowerCase('ko-KR');
+  if (!key) return null;
+  for (const [path, data] of docs) {
+    if (!path.startsWith('lb/')) continue;
+    const id = path.slice(3);
+    if (id !== exceptId && cleanNick(data && data.nm).toLocaleLowerCase('ko-KR') === key) return id;
+  }
+  return null;
+}
+app.get('/api/players/search', (req, res) => {
+  const q = cleanNick(req.query.q || '').toLocaleLowerCase('ko-KR');
+  if (q.length < 1) return res.json({ ok: true, players: [] });
+  const players = queryDocs('lb', 'tr', 'desc', 5000)
+    .filter(p => cleanNick(p.data.nm).toLocaleLowerCase('ko-KR').includes(q))
+    .slice(0, 20)
+    .map(p => ({ id: p.id, nm: cleanNick(p.data.nm), av: p.data.av || 'ruby', tr: Number(p.data.tr) || 0 }));
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, players });
+});
+app.post('/api/nickname/check', (req, res) => {
+  const id = String(req.body?.id || '');
+  const name = cleanNick(req.body?.name || '');
+  if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id) || name.length < 2) return res.status(400).json({ ok:false, error:'invalid_nickname' });
+  const owner = nicknameOwner(name, id);
+  res.json({ ok: true, available: !owner, name });
+});
 function socialKey(id) { return 'social/' + id; }
 function socialData(id) {
   const d = docs.get(socialKey(id));
@@ -92,7 +122,9 @@ app.get('/api/social/:id', (req, res) => {
 });
 app.post('/api/social/request', (req, res) => {
   const from = String(req.body?.from || '').toUpperCase(), to = String(req.body?.to || '').toUpperCase();
-  const name = String(req.body?.name || '플레이어').slice(0,16);
+  const player = docs.get('lb/' + to);
+  if (!player) return res.status(404).json({ok:false,error:'player_not_found'});
+  const name = cleanNick(player.nm) || '플레이어';
   if (!socialId(from) || !socialId(to) || from === to) return res.status(400).json({ok:false,error:'invalid_id'});
   const a=socialData(from), b=socialData(to);
   if (a.friends.includes(to)) return res.status(409).json({ok:false,error:'already_friends'});
@@ -264,6 +296,11 @@ wss.on('connection', ws => {
     }
     if (m.t === 'dset') {
       if (!safePath(m.path) || !m.data || typeof m.data !== 'object' || Array.isArray(m.data)) return;
+      if (m.path.startsWith('lb/')) {
+        const id = m.path.slice(3), nm = cleanNick(m.data.nm);
+        if (nm.length < 2 || nicknameOwner(nm, id)) return send(ws, { t:'dset', rid:m.rid, ok:false, error:nm.length < 2 ? 'invalid_nickname' : 'nickname_taken' });
+        m.data.nm = nm;
+      }
       docs.set(m.path, m.data);
       persist();
       for (const [subWs, pathname] of docSubs) {
