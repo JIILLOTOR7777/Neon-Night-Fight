@@ -17,7 +17,6 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const style = document.createElement('style');
   style.textContent = `
-    #socialOpen{position:fixed;right:12px;top:58px;z-index:30;background:#17253d;color:#bffaff;border:1px solid #36d9ff;border-radius:12px;padding:9px 13px;font-weight:800}
     #socialPanel{position:fixed;inset:0;z-index:80;background:#07101eee;display:none;align-items:center;justify-content:center;padding:16px;font-family:inherit;color:#effaff}
     #socialPanel .scard{width:min(440px,100%);max-height:88vh;overflow:auto;background:#101e32;border:1px solid #39dfff;border-radius:18px;padding:18px;box-shadow:0 0 28px #00d9ff33}
     #socialPanel h2{margin:0 0 12px;font-size:24px}
@@ -29,9 +28,6 @@
     #socialPanel .sclose{float:right}
   `;
   document.head.appendChild(style);
-  const open = document.createElement('button');
-  open.id = 'socialOpen'; open.textContent = '친구 · 친선전';
-  document.body.appendChild(open);
   const panel = document.createElement('div');
   panel.id = 'socialPanel';
   panel.innerHTML = `<div class="scard"><button class="sclose" id="socialClose">닫기</button><h2>친구 · 친선전</h2><div class="muted">내 플레이어 ID</div><div class="sid"><b id="socialMyId">${id}</b><button id="socialCopy">복사</button></div><div style="font-weight:800">친구 추가</div><input id="socialFriendId" maxlength="12" placeholder="친구의 플레이어 ID"><button id="socialAdd">친구 요청 보내기</button><div id="socialMsg" class="muted" aria-live="polite"></div><hr style="border-color:#34495d;margin:14px 0"><div style="font-weight:800">받은 친구 요청</div><div id="socialIncoming"></div><div style="font-weight:800;margin-top:12px">친선전 초대</div><div id="socialInvites"></div><div style="font-weight:800;margin-top:12px">친구 목록</div><div id="socialFriends"></div></div>`;
@@ -49,7 +45,6 @@
       $('#socialFriends').innerHTML=d.friends.length?d.friends.map(fid=>`<div class="srow"><span>친구 <small class="muted">${esc(fid)}</small></span><button data-challenge="${esc(fid)}">친선전 초대</button></div>`).join():'<div class="muted">아직 친구가 없어요.</div>';
     } catch(e) { say('소셜 서버 연결 실패: '+e.message); }
   }
-  open.addEventListener('click',()=>{panel.style.display='flex';refresh()});
   $('#socialClose').addEventListener('click',()=>panel.style.display='none');
   $('#socialCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(id);say('플레이어 ID를 복사했어요.')}catch(_){say('내 ID: '+id)}});
   $('#socialAdd').addEventListener('click',async()=>{
