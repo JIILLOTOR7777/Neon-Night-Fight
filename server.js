@@ -78,7 +78,7 @@ app.post('/api/leaderboard', (req, res) => {
 });
 
 
-function socialId(v) { return typeof v === 'string' && /^[A-Z0-9_-]{6,100}$/.test(v); }
+function socialId(v) { return typeof v === 'string' && /^[a-zA-Z0-9_-]{6,100}$/.test(v); }
 function cleanNick(v) { return String(v || '').normalize('NFKC').trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 10); }
 function nicknameOwner(name, exceptId = '') {
   const key = cleanNick(name).toLocaleLowerCase('ko-KR');
@@ -114,17 +114,17 @@ function socialData(id) {
 }
 function saveSocial(id, data) { docs.set(socialKey(id), data); persist(); }
 app.get('/api/social/:id', (req, res) => {
-  const id = String(req.params.id || '').toUpperCase();
+  const id = String(req.params.id || '');
   if (!socialId(id)) return res.status(400).json({ ok:false, error:'invalid_id' });
   const d = socialData(id);
   res.set('Cache-Control','no-store');
   res.json({ ok:true, id, name:d.name, friends:d.friends, incoming:d.incoming, outgoing:d.outgoing, invites:d.invites });
 });
 app.post('/api/social/request', (req, res) => {
-  const from = String(req.body?.from || '').toUpperCase(), to = String(req.body?.to || '').toUpperCase();
+  const from = String(req.body?.from || ''), to = String(req.body?.to || '');
   const player = docs.get('lb/' + to);
   if (!player) return res.status(404).json({ok:false,error:'player_not_found'});
-  const name = cleanNick(player.nm) || '플레이어';
+  const name = cleanNick(req.body?.name || player.nm) || '플레이어';
   if (!socialId(from) || !socialId(to) || from === to) return res.status(400).json({ok:false,error:'invalid_id'});
   const a=socialData(from), b=socialData(to);
   if (a.friends.includes(to)) return res.status(409).json({ok:false,error:'already_friends'});
@@ -134,7 +134,7 @@ app.post('/api/social/request', (req, res) => {
   res.json({ok:true});
 });
 app.post('/api/social/respond', (req, res) => {
-  const id=String(req.body?.id||'').toUpperCase(), other=String(req.body?.other||'').toUpperCase();
+  const id=String(req.body?.id||''), other=String(req.body?.other||'');
   const accept=!!req.body?.accept;
   if (!socialId(id)||!socialId(other)) return res.status(400).json({ok:false});
   const a=socialData(id), b=socialData(other);
@@ -145,7 +145,7 @@ app.post('/api/social/respond', (req, res) => {
   saveSocial(id,a); saveSocial(other,b); res.json({ok:true});
 });
 app.post('/api/social/invite', (req,res)=>{
-  const from=String(req.body?.from||'').toUpperCase(), to=String(req.body?.to||'').toUpperCase();
+  const from=String(req.body?.from||''), to=String(req.body?.to||'');
   if(!socialId(from)||!socialId(to)||from===to) return res.status(400).json({ok:false});
   const a=socialData(from), b=socialData(to);
   if(!a.friends.includes(to)) return res.status(403).json({ok:false,error:'not_friends'});
@@ -155,7 +155,7 @@ app.post('/api/social/invite', (req,res)=>{
   saveSocial(to,b); res.json({ok:true,room});
 });
 app.post('/api/social/invite/respond',(req,res)=>{
-  const id=String(req.body?.id||'').toUpperCase(), from=String(req.body?.from||'').toUpperCase();
+  const id=String(req.body?.id||''), from=String(req.body?.from||'');
   if(!socialId(id)||!socialId(from)) return res.status(400).json({ok:false});
   const d=socialData(id), i=d.invites.findIndex(x=>x.from===from);
   if(i<0) return res.status(404).json({ok:false});
