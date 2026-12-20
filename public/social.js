@@ -30,7 +30,7 @@
   document.head.appendChild(style);
   const panel = document.createElement('div');
   panel.id = 'socialPanel';
-  panel.innerHTML = `<div class="scard"><button class="sclose" id="socialClose">닫기</button><h2>친구 · 친선전</h2><div class="muted">내 플레이어 ID</div><div class="sid"><b id="socialMyId">${id}</b><button id="socialCopy">복사</button></div><div style="font-weight:800">친구 추가</div><input id="socialFriendId" maxlength="12" placeholder="친구의 플레이어 ID"><button id="socialAdd">친구 요청 보내기</button><div id="socialMsg" class="muted" aria-live="polite"></div><hr style="border-color:#34495d;margin:14px 0"><div style="font-weight:800">받은 친구 요청</div><div id="socialIncoming"></div><div style="font-weight:800;margin-top:12px">친선전 초대</div><div id="socialInvites"></div><div style="font-weight:800;margin-top:12px">친구 목록</div><div id="socialFriends"></div></div>`;
+  panel.innerHTML = `<div class="scard"><button class="sclose" id="socialClose">닫기</button><h2>친구 · 친선전</h2><div class="muted">내 플레이어 ID</div><div class="sid"><b id="socialMyId">${id}</b><button id="socialCopy">복사</button></div><div style="font-weight:800">친구 추가</div><input id="socialFriendId" maxlength="100" placeholder="친구의 플레이어 ID"><button id="socialAdd">친구 요청 보내기</button><div id="socialMsg" class="muted" aria-live="polite"></div><hr style="border-color:#34495d;margin:14px 0"><div style="font-weight:800">받은 친구 요청</div><div id="socialIncoming"></div><div style="font-weight:800;margin-top:12px">친선전 초대</div><div id="socialInvites"></div><div style="font-weight:800;margin-top:12px">친구 목록</div><div id="socialFriends"></div></div>`;
   document.body.appendChild(panel);
   const say = t => { const e=$('#socialMsg'); if(e)e.textContent=t; };
   async function api(path, body) {
@@ -48,18 +48,20 @@
   $('#socialClose').addEventListener('click',()=>panel.style.display='none');
   $('#socialCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(id);say('플레이어 ID를 복사했어요.')}catch(_){say('내 ID: '+id)}});
   $('#socialAdd').addEventListener('click',async()=>{
-    const to=$('#socialFriendId').value.trim().toUpperCase();
-    if(!/^[A-Z0-9]{8}$/.test(to)){say('8자리 플레이어 ID를 입력해 주세요.');return}
+    const to=$('#socialFriendId').value.trim();
+    if(!/^[a-zA-Z0-9_-]{6,100}$/.test(to)){say('올바른 플레이어 ID를 입력해 주세요.');return}
     try{await api('/request',{from:id,to,name:name()});say('친구 요청을 보냈어요!');$('#socialFriendId').value='';refresh()}catch(e){say(e.message)}
   });
   panel.addEventListener('click',async e=>{
     const b=e.target.closest('button'); if(!b)return;
     try {
       if(b.dataset.accept||b.dataset.reject){await api('/respond',{id,other:b.dataset.accept||b.dataset.reject,accept:!!b.dataset.accept});say(b.dataset.accept?'친구가 되었어요!':'요청을 거절했어요.');refresh()}
-      if(b.dataset.challenge){const r=await api('/invite',{from:id,to:b.dataset.challenge,name:name()});say('친선전 초대를 보냈어요!');}
-      if(b.dataset.invite){const r=await api('/invite/respond',{id,from:b.dataset.invite});panel.style.display='none';say('친선전에 참가합니다.');if(typeof window.goOn==='function')window.goOn(r.room,2);else say('홈에서 온라인 연결을 다시 시도해 주세요.');}
+      if(b.dataset.challenge){const r=await api('/invite',{from:id,to:b.dataset.challenge,name:name()});say('친선전 초대를 보냈어요!');panel.style.display='none';if(typeof window.NNF_START_FRIENDLY==='function')window.NNF_START_FRIENDLY(r.room,2,0);}
+      if(b.dataset.invite){const r=await api('/invite/respond',{id,from:b.dataset.invite});panel.style.display='none';if(typeof window.NNF_START_FRIENDLY==='function')window.NNF_START_FRIENDLY(r.room,2,0);else say('친선전 연결 기능을 찾을 수 없어요.');}
     }catch(err){say(err.message)}
   });
   setInterval(()=>{if(panel.style.display==='flex')refresh()},8000);
+  window.NNF_ADD_FRIEND=(playerId,playerName)=>{const field=$('#socialFriendId');if(field)field.value=String(playerId||'');panel.style.display='flex';say((playerName?playerName+' 플레이어에게 ':'')+'친구 요청을 보낼 수 있어요.');refresh();};
+  window.NNF_OPEN_FRIENDLY=()=>{panel.style.display='flex';say('친구 목록에서 친선전 초대를 보낼 수 있어요.');refresh();};
   window.NNF_SOCIAL_ID=id;
 })();
