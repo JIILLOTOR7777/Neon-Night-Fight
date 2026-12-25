@@ -64,7 +64,7 @@ app.get('/', (req, res, next) => {
     patch("o.hp-=d;o.lk=e;if(fx==='slow')", "o.hp-=d;o.lk=e;if(e===P)P.damage=(P.damage||0)+d;if(fx==='slow')");
     patch("if(d.k&&d.k===myp())P.ch=Math.min(100,P.ch+Math.min(1800,Math.max(0,+d.d||0))/28)", "if(d.k&&d.k===myp()){P.ch=Math.min(100,P.ch+Math.min(1800,Math.max(0,+d.d||0))/28);P.damage=(P.damage||0)+Math.max(0,+d.d||0)}");
     patch("if(!respT){respT=150;say('death');emit('ko'", "if(!respT){respT=150;P.deaths=(P.deaths||0)+1;say('death');emit('ko'");
-    patch("o.hp-=d;o.lk=e;e.ch=", "o.hp-=d;o.lk=e;if(e===P)P.damage=(P.damage||0)+d;e.ch=");
+    patch("o.hp-=d;o.lk=e;if(e.b.ls)", "o.hp-=d;o.lk=e;if(e===P)P.damage=(P.damage||0)+d;if(e.b.ls)");
     patch("ents.forEach(e=>{if(e!==P&&e.hp<=0&&!e.kd){e.kd=1;klog(e,e.lk);if(e.lk===P)say('kill')}});", "ents.forEach(e=>{if(e!==P&&e.hp<=0&&!e.kd){e.kd=1;klog(e,e.lk);if(e.lk===P){P.k=(P.k||0)+1;say('kill')}}});");
     patch("kills++;say('kill')", "kills++;P.k=(P.k||0)+1;say('kill')");
     patch("o.hp-=d;o.lk=e;e.ch=", "o.hp-=d;o.lk=e;if(e===P)P.damage=(P.damage||0)+d;e.ch=");
