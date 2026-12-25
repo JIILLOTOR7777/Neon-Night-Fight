@@ -2,7 +2,7 @@
   const API = '/api/social';
   const $ = (s) => document.querySelector(s);
   const getId = () => {
-    let id = localStorage.getItem('nnf_social_id');
+    let id = window.NNF_UID || localStorage.getItem('nnf_social_id');
     if (!id) {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       const bytes = new Uint8Array(8);
@@ -10,6 +10,7 @@
       id = Array.from(bytes, b => chars[b % chars.length]).join('');
       localStorage.setItem('nnf_social_id', id);
     }
+    if (window.NNF_UID && id !== window.NNF_UID) { id = window.NNF_UID; localStorage.setItem('nnf_social_id', id); }
     return id;
   };
   const id = getId();
@@ -61,7 +62,7 @@
     }catch(err){say(err.message)}
   });
   setInterval(()=>{if(panel.style.display==='flex')refresh()},8000);
-  window.NNF_ADD_FRIEND=(playerId,playerName)=>{const field=$('#socialFriendId');if(field)field.value=String(playerId||'');panel.style.display='flex';say((playerName?playerName+' 플레이어에게 ':'')+'친구 요청을 보낼 수 있어요.');refresh();};
+  window.NNF_ADD_FRIEND=async(playerId,playerName)=>{const to=String(playerId||'').trim();if(!to||to===id){say('자기 자신에게는 친구 요청을 보낼 수 없어요.');panel.style.display='flex';return}try{await api('/request',{from:id,to,name:name()});panel.style.display='flex';say((playerName?playerName+' 플레이어에게 ':'')+'친구 요청을 바로 보냈어요!');refresh()}catch(e){panel.style.display='flex';say(e.message);refresh()}};
   window.NNF_OPEN_FRIENDLY=()=>{panel.style.display='flex';say('친구 목록에서 친선전 초대를 보낼 수 있어요.');refresh();};
   window.NNF_SOCIAL_ID=id;
 })();
