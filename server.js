@@ -40,6 +40,39 @@ function persist() {
   if (persistTimer.unref) persistTimer.unref();
 }
 
+
+app.get('/', (req, res, next) => {
+  fs.readFile(path.join(__dirname, 'public', 'index.html'), 'utf8', (err, source) => {
+    if (err) return next(err);
+    let html = source;
+    const patch = (from, to) => {
+      if (html.includes(from)) html = html.replace(from, to);
+      else console.warn('[NNF patch] source fragment not found:', from.slice(0, 90));
+    };
+    patch('const xbtn=document.createElement(\'button\');', "const xbtn=document.createElement('button');xbtn.id='xmasQuickBtn';");
+    patch("const xbtn=document.createElement('button');xbtn.id='xmasQuickBtn';", "const xbtn=document.createElement('button');xbtn.id='xmasQuickBtn';");
+    patch("function start0(m){FRIENDLY=0;", "function start0(m){document.body.classList.add('in-battle');FRIENDLY=0;");
+    patch("function play(){if(BOT_ONLY){start0(mdsel);say('봇 전용 연습 시작')}else queue()}", "function play(){if(BOT_ONLY){start0(mdsel);showVS();say('봇 전용 연습 시작')}else queue()}");
+    patch("st='play';endT=0;\nif(aiFallback", "st='play';endT=0;document.body.classList.add('in-battle');\nif(aiFallback");
+    patch("$('#menu').classList.add('hide');$('#mm').classList.add('hide');$('#lv').classList.remove('hide');syncPeers();", "$('#menu').classList.add('hide');$('#mm').classList.add('hide');$('#lv').classList.add('hide');showVS();syncPeers();");
+    patch("st='end';say(", "st='end';document.body.classList.remove('in-battle');say(");
+    patch("st='menu';$('#lv').classList.add('hide');$('#menu').classList.remove('hide')", "st='menu';document.body.classList.remove('in-battle');$('#lv').classList.add('hide');$('#menu').classList.remove('hide')");
+    patch("if(e===P)say('death');e.rs=120;", "if(e===P){P.deaths=(P.deaths||0)+1;say('death')}e.rs=120;");
+    patch("if(P.hp<=0&&!P.vdt){P.vdt=1;say('death');klog(P,P.lk)}", "if(P.hp<=0&&!P.vdt){P.vdt=1;P.deaths=(P.deaths||0)+1;say('death');klog(P,P.lk)}");
+    patch("ch:0,T0:skT(b,bot)", "ch:0,damage:0,deaths:0,T0:skT(b,bot)");
+    patch("e.hp-=d;e.lk=b.o;", "e.hp-=d;e.lk=b.o;if(b.o===P)P.damage=(P.damage||0)+d;");
+    patch("o.hp-=d;o.lk=e;e.ch=", "o.hp-=d;o.lk=e;if(e===P)P.damage=(P.damage||0)+d;e.ch=");
+    patch("$('#td').textContent='트로피 '+(d>0?'+':'')+d;", "$('#td').textContent='트로피 '+(d>0?'+':'')+d+'  ·  처치 '+(P.k||kills||0)+'  ·  데스 '+(P.deaths||0)+'  ·  피해량 '+Math.round(P.damage||0);");
+    patch("$('#lv').onclick=()=>{ON=0;", "$('#lv').onclick=()=>{document.body.classList.remove('in-battle');ON=0;");
+    const css = '<style>body.in-battle #lv,body.in-battle #xmasQuickBtn{display:none!important}body.in-battle #vs{z-index:20}#nnfShopQuick{position:fixed;left:12px;top:64px;z-index:4;padding:8px 14px;font-size:15px;border:2px solid #18f0ff;background:#071a2b;color:#fff;box-shadow:0 0 18px #18f0ff66}body.in-battle #nnfShopQuick{display:none!important}</style>';
+    html = html.replace('</head>', css + '</head>');
+    const quick = '<script>(()=>{const b=document.createElement("button");b.id="nnfShopQuick";b.textContent="🛍 상점";document.body.appendChild(b);b.addEventListener("click",()=>{try{openSp()}catch(e){const n=document.querySelector("#nav span");if(n)n.click()}});})();</script>';
+    html = html.replace('</body>', quick + '</body>');
+    res.set('Cache-Control', 'no-store');
+    res.type('html').send(html);
+  });
+});
+
 app.use(express.static('public', { extensions: ['html'] }));
 app.get('/health', (_req, res) => res.json({ ok: true, service: 'NEON NIGHT FIGHT' }));
 app.use('/api', (req, res, next) => {
