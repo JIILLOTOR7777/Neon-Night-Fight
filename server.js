@@ -61,8 +61,12 @@ app.get('/', (req, res, next) => {
     patch("if(P.hp<=0&&!P.vdt){P.vdt=1;say('death');klog(P,P.lk)}", "if(P.hp<=0&&!P.vdt){P.vdt=1;P.deaths=(P.deaths||0)+1;say('death');klog(P,P.lk)}");
     patch("ch:0,T0:skT(b,bot)", "ch:0,damage:0,deaths:0,T0:skT(b,bot)");
     patch("e.hp-=d;e.lk=b.o;", "e.hp-=d;e.lk=b.o;if(b.o===P)P.damage=(P.damage||0)+d;");
+    patch("o.hp-=d;o.lk=e;if(fx==='slow')", "o.hp-=d;o.lk=e;if(e===P)P.damage=(P.damage||0)+d;if(fx==='slow')");
     patch("if(d.k&&d.k===myp())P.ch=Math.min(100,P.ch+Math.min(1800,Math.max(0,+d.d||0))/28)", "if(d.k&&d.k===myp()){P.ch=Math.min(100,P.ch+Math.min(1800,Math.max(0,+d.d||0))/28);P.damage=(P.damage||0)+Math.max(0,+d.d||0)}");
     patch("if(!respT){respT=150;say('death');emit('ko'", "if(!respT){respT=150;P.deaths=(P.deaths||0)+1;say('death');emit('ko'");
+    patch("o.hp-=d;o.lk=e;e.ch=", "o.hp-=d;o.lk=e;if(e===P)P.damage=(P.damage||0)+d;e.ch=");
+    patch("ents.forEach(e=>{if(e!==P&&e.hp<=0&&!e.kd){e.kd=1;klog(e,e.lk);if(e.lk===P)say('kill')}});", "ents.forEach(e=>{if(e!==P&&e.hp<=0&&!e.kd){e.kd=1;klog(e,e.lk);if(e.lk===P){P.k=(P.k||0)+1;say('kill')}}});");
+    patch("kills++;say('kill')", "kills++;P.k=(P.k||0)+1;say('kill')");
     patch("o.hp-=d;o.lk=e;e.ch=", "o.hp-=d;o.lk=e;if(e===P)P.damage=(P.damage||0)+d;e.ch=");
     patch("$('#td').textContent='트로피 '+(d>0?'+':'')+d;", "$('#td').textContent='트로피 '+(d>0?'+':'')+d+'  ·  처치 '+(P.k||kills||0)+'  ·  데스 '+(P.deaths||0)+'  ·  피해량 '+Math.round(P.damage||0);");
     patch("$('#lv').onclick=()=>{ON=0;", "$('#lv').onclick=()=>{document.body.classList.remove('in-battle');ON=0;");
