@@ -616,7 +616,7 @@ x.save();x.translate(hx,hy);x.rotate(aa);x.fillStyle=T.body;x.strokeStyle='#000'
 x.fillStyle=shc(T.body,1.3);x.strokeStyle='#000';x.lineWidth=1.6;x.beginPath();x.arc(hx,hy,4,0,7);x.fill();x.stroke();
 rbHead(by)}
 const OW=200,OH=170,OCV=document.createElement('canvas'),TCV=document.createElement('canvas');OCV.width=TCV.width=OW*2;OCV.height=TCV.height=OH*2;const SCV=document.createElement('canvas');SCV.width=OW*2;SCV.height=OH*2;const ocx=OCV.getContext('2d'),tcx=TCV.getContext('2d'),scx=SCV.getContext('2d');let PRT=[],DMGS=[],BK=1;
-function burst(x0,y0,c,n){for(let i=0;i<n;i++){const a=Math.random()*6.283,v=1.5+Math.random()*4.5;PRT.push({x:x0,y:y0,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1,l:30+Math.random()*20,c})}fxs.push({x:x0,y:y0,r:10,l:18,c})}
+function burst(x0,y0,c,n){const cap=innerWidth<700?110:220;for(let i=0;i<Math.min(n,cap-PRT.length);i++){const a=Math.random()*6.283,v=1.5+Math.random()*4.5;PRT.push({x:x0,y:y0,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1,l:24+Math.random()*16,c})}if(fxs.length<70)fxs.push({x:x0,y:y0,r:10,l:18,c})}
 function muz(e){if(!(e.rc>3.2)||e.b.atk==='melee')return;const a=e.ang,px=e.x+Math.cos(a)*34,py=e.y+4+Math.sin(a)*22,g=x.createRadialGradient(px,py,1,px,py,17);g.addColorStop(0,'#fff');g.addColorStop(.4,e.b.c+'cc');g.addColorStop(1,e.b.c+'00');x.fillStyle=g;x.beginPath();x.arc(px,py,17,0,7);x.fill()}
 function ruby(e){T=(e.dm>0&&e.b.dT)?e.b.dT:(e.T0||e.b.T);const dx=e.x-(e.lx!==undefined&&e.lx!==null?e.lx:e.x),mvd=Math.hypot(dx,e.y-(e.ly!==undefined&&e.ly!==null?e.ly:e.y))>.3;e.lx=e.x;e.ly=e.y;e.wk=e.wk||0;if(mvd)e.wk+=.28;
 if(Math.abs(dx)>.3)e.fx=dx>0?1:-1;else if(!mvd||e.fx===undefined)e.fx=Math.cos(e.ang)>=0?1:-1;
@@ -649,7 +649,7 @@ if(R>=2){scx.setTransform(1,0,0,1,0,0);scx.clearRect(0,0,SCV.width,SCV.height);s
 for(const[ox,oy] of [[-1.4,0],[1.4,0],[0,-1.4],[0,1.4],[-1,-1],[1,-1],[-1,1],[1,1]])x.drawImage(TCV,-OW/2+ox,-(OH-30)+oy,OW,OH);
 x.shadowColor=T.ac;x.shadowBlur=9;x.drawImage(OCV,-OW/2,-(OH-30),OW,OH);x.shadowBlur=0;
 x.restore()}
-function draw(){x.setTransform(dpr,dpr,0,0,dpr*0+0,0);x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle=cm.bg;x.fillRect(0,0,W,H);for(let i=0;i<46;i++){const sx=(i*137.5+Math.sin(Date.now()/1700+i)*24)%(W/dpr),sy=(i*83+Date.now()/42*(.35+(i%5)*.12))%(H/dpr);x.globalAlpha=.35+(i%4)*.12;x.fillStyle=i%7===0?'#d9efff':'#ffffff';x.beginPath();x.arc(sx,sy,1+(i%3)*.55,0,Math.PI*2);x.fill()}x.globalAlpha=1;if(!P)return;
+function draw(){x.setTransform(dpr,dpr,0,0,dpr*0+0,0);x.setTransform(dpr,0,0,dpr,0,0);x.fillStyle=cm.bg;x.fillRect(0,0,W,H);for(let i=0;i<(innerWidth<700?20:32);i++){const sx=(i*137.5+Math.sin(Date.now()/1700+i)*24)%(W/dpr),sy=(i*83+Date.now()/42*(.35+(i%5)*.12))%(H/dpr);x.globalAlpha=.35+(i%4)*.12;x.fillStyle=i%7===0?'#d9efff':'#ffffff';x.beginPath();x.arc(sx,sy,1+(i%3)*.55,0,Math.PI*2);x.fill()}x.globalAlpha=1;if(!P)return;
 const vw=W/z,vh=H/z,CT=(P.hp>0||!isT())?P:(ents.find(e=>e.hp>0&&e.tm===0)||P);cx=Math.max(0,Math.min(WW-vw,CT.x-vw/2));cy=Math.max(0,Math.min(WH-vh,CT.y-vh/2));
 x.save();x.scale(z,z);x.translate(-cx,-cy);
 x.strokeStyle=cm.g;x.lineWidth=1;x.beginPath();for(let i=0;i<=WW;i+=100){x.moveTo(i,0);x.lineTo(i,WH)}for(let j=0;j<=WH;j+=100){x.moveTo(0,j);x.lineTo(WW,j)}x.stroke();
@@ -695,5 +695,5 @@ for(let i=0;i<3;i++){x.fillStyle=i<P.am?P.b.c:'#ffffff22';x.fillRect(W/2-50+i*36
 {const ux=W-56,uy=H-150,ch=P.ch||0,rd=ch>=100;x.fillStyle=rd?P.b.c+'cc':'#000a';x.beginPath();x.arc(ux,uy,34,0,7);x.fill();x.strokeStyle=rd?'#fff':P.b.c;x.lineWidth=5;x.beginPath();x.arc(ux,uy,34,-1.57,-1.57+6.283*ch/100);x.stroke();x.fillStyle='#fff';x.font='bold 14px sans-serif';x.fillText(rd?'궁극기':Math.floor(ch)+'%',ux,uy+5)}
 if(js){x.strokeStyle='#ffffff55';x.lineWidth=2;x.beginPath();x.arc(js.ox,js.oy,60,0,7);x.stroke();x.fillStyle='#18f0ff88';x.beginPath();x.arc(js.ox+js.dx*60,js.oy+js.dy*60,24,0,7);x.fill()}}
 window.__ok=1;
-(function loop(){up();draw();requestAnimationFrame(loop)})();
+(let lastFrame=0;const frameStep=innerWidth<700?1000/30:1000/45;function loop(now){requestAnimationFrame(loop);if(document.hidden)return;if(now-lastFrame<frameStep)return;lastFrame=now-(now-lastFrame)%frameStep;up();draw()}requestAnimationFrame(loop);document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastFrame=0});
 </script><script src="/socket.io/socket.io.js"></script><script src="/online-client.js"></script><script src="/social.js"></script></body></html>
